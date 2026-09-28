@@ -1,0 +1,1 @@
+# ha.integration.spot_market_deltagreen
