@@ -1,0 +1,94 @@
+from datetime import timedelta
+
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+
+async def async_setup_entry(
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        async_add_entities: AddEntitiesCallback,
+    ) -> None:
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([SpotPriceCurrentSensor(coordinator)])
+
+class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
+    """Current spot price sensor."""
+
+    def __init__(self, coordinator):
+        super().__init__(coordinator)
+        self._attr_name = "spot_price_current_czk"
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_current_price"
+        self._attr_native_unit_of_measurement = "Kč/kWh"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_icon = "mdi:cash-clock"
+        self._cancel_next_update = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._schedule_next_update()
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._cancel_next_update:
+            self._cancel_next_update()  # Cancel routine when out of scheduled time
+            self._cancel_next_update = None
+        await super().async_will_remove_from_hass()
+
+    def _handle_coordinator_update(self) -> None:
+        self._schedule_next_update()
+        super()._handle_coordinator_update()
+
+    def _schedule_next_update(self) -> None:
+        if self._cancel_next_update:
+            self._cancel_next_update()  # Cancel routine when out of scheduled time
+            self._cancel_next_update = None
+
+        prices = self.coordinator.data.get("today_prices", [])
+        spot_interval = self.coordinator.data.get("spot_interval")
+        if not prices:
+            return
+
+        now = dt_util.now()
+        next_price_minutes = ((now.hour * 60 + now.minute) // spot_interval + 1) * spot_interval
+        next_update = now.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ) + timedelta(minutes=next_price_minutes)
+        
+        self._cancel_next_update = async_track_point_in_time(
+            self.hass,
+            self._handle_price_period_change,
+            next_update,
+        )
+
+    @callback
+    def _handle_price_period_change(self, now) -> None:
+        self.async_write_ha_state()
+        self._schedule_next_update()
+
+    @property
+    def native_value(self):
+        if today_prices := self.coordinator.data.get("today_prices", []):
+            spot_interval = self.coordinator.data.get("spot_interval", 60)
+            now = dt_util.now()
+            price_index = int((now.hour * 60 + now.minute) // spot_interval)
+            price_index = min(price_index, len(today_prices) - 1)
+            return today_prices[price_index].get("price")
+        
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        if today_prices := self.coordinator.data.get("today_prices", []):
+            spot_interval = self.coordinator.data.get("spot_interval", 60)
+            now = dt_util.now()
+            price_index = int((now.hour * 60 + now.minute) // spot_interval)
+            price_index = min(price_index, len(today_prices) - 1)
+            return today_prices[price_index]
+        
+        return {}

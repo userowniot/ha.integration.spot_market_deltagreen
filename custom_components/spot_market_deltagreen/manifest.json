@@ -1,0 +1,10 @@
+{
+  "domain": "spot_market_deltagreen",
+  "name": "Spot Market DeltaGreen",
+  "codeowners": ["@userowniot"],
+  "config_flow": true,
+  "documentation": "https://github.com/userowniot/spot_market",
+  "issue_tracker": "https://github.com/userowniot/spot_market/issues",
+  "iot_class": "cloud_polling",
+  "version": "0.1.0"
+}
