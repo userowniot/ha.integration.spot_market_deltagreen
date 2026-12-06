@@ -1,0 +1,82 @@
+
+import logging
+import math
+
+from homeassistant.components.number import NumberEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
+
+from .const import DOMAIN, CZ_VAT_RATE
+
+_LOGGER = logging.getLogger(__name__)
+
+
+async def async_setup_entry(
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        async_add_entities: AddEntitiesCallback,
+    ) -> None:
+    """Set up the price fee number."""
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([PriceFeePerKwhNumber(coordinator, entry)])
+
+
+class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
+    """User-configurable price fee per kWh."""
+
+    def __init__(self, coordinator, entry: ConfigEntry):
+        super().__init__()
+        self.coordinator = coordinator
+        self._attr_name = "price_fee_per_kwh"
+        self._attr_unique_id = f"{entry.entry_id}_price_fee_per_kwh"
+        self._attr_native_unit_of_measurement = "Kč/kWh"
+        self._attr_icon = "mdi:cash-clock"
+        self._attr_native_min_value = 0.0
+        self._attr_native_max_value = 1000.0
+        self._attr_native_step = 0.01
+        self._attr_native_value = 0.0
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the configured fee and apply it to available prices."""
+        await super().async_added_to_hass()
+        if last_state := await self.async_get_last_state():
+            try:
+                value = float(last_state.state)
+            except ValueError:
+                _LOGGER.warning("Unable to restore invalid price fee: %s", last_state.state)
+            else:
+                if self._attr_native_min_value <= value <= self._attr_native_max_value:
+                    self._attr_native_value = value
+                else:
+                    _LOGGER.warning("Ignoring out-of-range restored price fee: %s", value)
+
+        self._apply_fee()
+
+    @property
+    def native_value(self):
+        """Return the current value of the number entity."""
+        return self._attr_native_value
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set a new value for the number entity."""
+        if (
+            not math.isfinite(value)
+            or not self._attr_native_min_value <= value <= self._attr_native_max_value
+        ):
+            raise ValueError("Price fee must be between 0 and 1000 Kč/kWh.")
+
+        self._attr_native_value = value
+        self._apply_fee()
+        self.async_write_ha_state()
+
+    def _apply_fee(self) -> None:
+        """Update stored price records and notify dependent sensors."""
+        # apply_price_fee(self.coordinator.data, self._attr_native_value)
+        self.coordinator.data[self._attr_name] = self._attr_native_value
+        for key in ("today_prices", "tomorrow_prices"):
+            for item in self.coordinator.data.get(key, []):
+                item["price_fee_vat"] = item["spot_price"] * (1 + CZ_VAT_RATE) + self._attr_native_value
+
+        self.coordinator.async_set_updated_data(self.coordinator.data)
