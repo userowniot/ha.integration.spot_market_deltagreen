@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN, DELTA_GREEN_API_URL
+from .const import DOMAIN, DELTA_GREEN_API_URL, CZ_VAT_RATE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,13 +28,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     today_prices.append({
                         "time_start": current_time.strftime("%H:%M:%S"),
                         "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)).strftime("%H:%M:%S"),
-                        "price": price,
+                        "spot_price": price,
+                        "price_fee_vat": price * (1 + CZ_VAT_RATE),
                         "rank": None  # Placeholder for rank, will be set later
                     })
                     current_time += timedelta(minutes=spot_interval)
 
                 # Rank by prices
-                today_prices.sort(key=lambda x: x["price"])
+                today_prices.sort(key=lambda x: x["spot_price"])
                 for rank, price in enumerate(today_prices):
                     price["rank"] = rank
                 today_prices.sort(key=lambda x: x["time_start"])  # Sort by time again after ranking
@@ -47,17 +48,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     tomorrow_prices.append({
                         "time_start": current_time.strftime("%H:%M:%S"),
                         "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)).strftime("%H:%M:%S"),
-                        "price": price,
+                        "spot_price": price,
+                        "price_fee_vat": price * (1 + CZ_VAT_RATE),
                         "rank": None  # Placeholder for rank, will be set later
                     })
                     current_time += timedelta(minutes=spot_interval)
 
                 # Rank by prices
-                tomorrow_prices.sort(key=lambda x: x["price"])
+                tomorrow_prices.sort(key=lambda x: x["spot_price"])
                 for rank, price in enumerate(tomorrow_prices):
                     price["rank"] = rank
                 tomorrow_prices.sort(key=lambda x: x["time_start"])  # Sort by time again after ranking
-
 
             return {
                 "today_prices": today_prices,
@@ -76,13 +77,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "number"])
 
     return True
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Odebrání integrace."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, ["sensor", "number"])
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok

@@ -15,16 +15,17 @@ async def async_setup_entry(
         entry: ConfigEntry,
         async_add_entities: AddEntitiesCallback,
     ) -> None:
+    """Set up spot price sensors."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([SpotPriceCurrentSensor(coordinator)])
+    async_add_entities([SpotPriceCurrentSensor(coordinator, entry)])
 
 class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
     """Current spot price sensor."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator, entry: ConfigEntry):
         super().__init__(coordinator)
         self._attr_name = "spot_price_current_czk"
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_current_price"
+        self._attr_unique_id = f"{entry.entry_id}_current_price"
         self._attr_native_unit_of_measurement = "Kč/kWh"
         self._attr_state_class = SensorStateClass.MEASUREMENT
         self._attr_icon = "mdi:cash-clock"
@@ -78,17 +79,24 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
             now = dt_util.now()
             price_index = int((now.hour * 60 + now.minute) // spot_interval)
             price_index = min(price_index, len(today_prices) - 1)
-            return today_prices[price_index].get("price")
+            return today_prices[price_index].get("spot_price")
         
         return None
 
     @property
     def extra_state_attributes(self):
+        """Return additional attributes."""
+        now = dt_util.now()
         if today_prices := self.coordinator.data.get("today_prices", []):
             spot_interval = self.coordinator.data.get("spot_interval", 60)
-            now = dt_util.now()
             price_index = int((now.hour * 60 + now.minute) // spot_interval)
             price_index = min(price_index, len(today_prices) - 1)
-            return today_prices[price_index]
-        
-        return {}
+            current_price_info = today_prices[price_index]
+            return {
+                "price_with_fee_and_vat": current_price_info.get("price_fee_vat"),
+                "rank": current_price_info.get("rank"),
+                "time_start": current_price_info.get("time_start"),
+                "time_end": current_price_info.get("time_end"),
+                "spot_interval": spot_interval
+            }
+        return None
