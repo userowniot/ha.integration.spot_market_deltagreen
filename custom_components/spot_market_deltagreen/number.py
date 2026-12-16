@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN, CZ_VAT_RATE
+from .const import DOMAIN, CZ_VAT_RATE, HIGH_FEE_SPOT_PRICE_INDEX
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,11 +20,14 @@ async def async_setup_entry(
     ) -> None:
     """Set up the price fee number."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([PriceFeePerKwhNumber(coordinator, entry)])
+    async_add_entities([
+        PriceFeePerKwhNumber(coordinator, entry),
+        PriceHighFeePerKwhNumber(coordinator, entry)
+    ])
 
 
 class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
-    """User-configurable price fee per kWh."""
+    """User-configurable price fee per kWh with VAT."""
 
     def __init__(self, coordinator, entry: ConfigEntry):
         super().__init__()
@@ -73,10 +76,27 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
 
     def _apply_fee(self) -> None:
         """Update stored price records and notify dependent sensors."""
-        # apply_price_fee(self.coordinator.data, self._attr_native_value)
-        self.coordinator.data[self._attr_name] = self._attr_native_value
+        # self.coordinator.data[self._attr_name] = self._attr_native_value
         for key in ("today_prices", "tomorrow_prices"):
             for item in self.coordinator.data.get(key, []):
-                item["price_fee_vat"] = item["spot_price"] * (1 + CZ_VAT_RATE) + self._attr_native_value
+                item["spot_price_vat_and_fee"] = item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value
+
+        self.coordinator.async_set_updated_data(self.coordinator.data)
+
+class PriceHighFeePerKwhNumber(PriceFeePerKwhNumber):
+    """User-configurable higher price fee per kWh with VAT."""
+
+    def __init__(self, coordinator, entry: ConfigEntry):
+        super().__init__(coordinator, entry)
+        self._attr_name = "price_high_fee_per_kwh"
+        self._attr_unique_id = f"{entry.entry_id}_price_high_fee_per_kwh"
+
+
+    def _apply_fee(self) -> None:
+        """Update stored price records and notify dependent sensors."""
+        for key in ("today_prices", "tomorrow_prices"):
+            for index, item in enumerate(self.coordinator.data.get(key, [])):
+                if index in HIGH_FEE_SPOT_PRICE_INDEX:
+                    item["spot_price_vat_and_fee"] = item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value
 
         self.coordinator.async_set_updated_data(self.coordinator.data)
