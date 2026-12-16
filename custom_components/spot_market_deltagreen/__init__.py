@@ -23,41 +23,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             today_prices = []
             if raw_today_prices := response_data.get("todayHourlyPrices", []):
                 spot_interval = 24 * 60 / len(raw_today_prices)
-                current_time = datetime(2000, 1, 1, 0, 0)
-                for price in raw_today_prices:
+                current_time = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+                for spot_price in raw_today_prices:
                     today_prices.append({
-                        "time_start": current_time.strftime("%H:%M:%S"),
-                        "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)).strftime("%H:%M:%S"),
-                        "spot_price": price,
-                        "price_fee_vat": price * (1 + CZ_VAT_RATE),
+                        "time_start": current_time,
+                        "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)),
+                        "spot_price": spot_price,
+                        "spot_price_vat_and_fee": spot_price * (100 + CZ_VAT_RATE)/100,
                         "rank": None  # Placeholder for rank, will be set later
                     })
                     current_time += timedelta(minutes=spot_interval)
 
                 # Rank by prices
                 today_prices.sort(key=lambda x: x["spot_price"])
-                for rank, price in enumerate(today_prices):
-                    price["rank"] = rank
+                for rank, spot_price in enumerate(today_prices):
+                    spot_price["rank"] = rank
                 today_prices.sort(key=lambda x: x["time_start"])  # Sort by time again after ranking
 
             tomorrow_prices = []
             if raw_tomorrow_prices := response_data.get("tomorrowHourlyPrices", []):
                 spot_interval = 24 * 60 / len(raw_tomorrow_prices)
-                current_time = datetime(2000, 1, 1, 0, 0)
-                for price in raw_tomorrow_prices:
+                current_time = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+                for spot_price in raw_tomorrow_prices:
                     tomorrow_prices.append({
-                        "time_start": current_time.strftime("%H:%M:%S"),
-                        "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)).strftime("%H:%M:%S"),
-                        "spot_price": price,
-                        "price_fee_vat": price * (1 + CZ_VAT_RATE),
+                        "time_start": current_time,
+                        "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)),
+                        "spot_price": spot_price,
+                        "spot_price_vat_and_fee": spot_price * (100 + CZ_VAT_RATE)/100,
                         "rank": None  # Placeholder for rank, will be set later
                     })
                     current_time += timedelta(minutes=spot_interval)
 
                 # Rank by prices
                 tomorrow_prices.sort(key=lambda x: x["spot_price"])
-                for rank, price in enumerate(tomorrow_prices):
-                    price["rank"] = rank
+                for rank, spot_price in enumerate(tomorrow_prices):
+                    spot_price["rank"] = rank
                 tomorrow_prices.sort(key=lambda x: x["time_start"])  # Sort by time again after ranking
 
             return {
