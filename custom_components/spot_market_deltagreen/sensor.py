@@ -25,7 +25,7 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, entry: ConfigEntry):
         super().__init__(coordinator)
         self._attr_name = "spot_price_current_czk"
-        self._attr_unique_id = f"{entry.entry_id}_current_price"
+        self._attr_unique_id = f"{entry.entry_id}_current_price_czk"
         self._attr_native_unit_of_measurement = "Kč/kWh"
         self._attr_state_class = SensorStateClass.MEASUREMENT
         self._attr_icon = "mdi:cash-clock"
@@ -93,7 +93,7 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
             price_index = min(price_index, len(today_prices) - 1)
             current_price_info = today_prices[price_index]
             return {
-                "price_with_fee_and_vat": current_price_info.get("price_fee_vat"),
+                "spot_price_vat_and_fee": current_price_info.get("spot_price_vat_and_fee"),
                 "rank": current_price_info.get("rank"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
