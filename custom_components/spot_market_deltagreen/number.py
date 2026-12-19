@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import DOMAIN, CZ_VAT_RATE, HIGH_FEE_SPOT_PRICE_INDEX
 
@@ -29,7 +30,7 @@ async def async_setup_entry(
 class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
     """User-configurable price fee per kWh with VAT."""
 
-    def __init__(self, coordinator, entry: ConfigEntry):
+    def __init__(self, coordinator:DataUpdateCoordinator, entry: ConfigEntry):
         super().__init__()
         self.coordinator = coordinator
         self._attr_name = "price_fee_per_kwh"
@@ -57,18 +58,13 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
 
         self._apply_fee()
 
-    @property
-    def native_value(self):
-        """Return the current value of the number entity."""
-        return self._attr_native_value
-
-    async def async_set_native_value(self, value: float) -> None:
+    def set_native_value(self, value: float) -> None:
         """Set a new value for the number entity."""
         if (
             not math.isfinite(value)
             or not self._attr_native_min_value <= value <= self._attr_native_max_value
         ):
-            raise ValueError("Price fee must be between 0 and 1000 Kč/kWh.")
+            raise ValueError(f"Price fee must be between {self._attr_native_min_value} and {self._attr_native_max_value} Kč/kWh.")
 
         self._attr_native_value = value
         self._apply_fee()
@@ -76,17 +72,17 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
 
     def _apply_fee(self) -> None:
         """Update stored price records and notify dependent sensors."""
-        # self.coordinator.data[self._attr_name] = self._attr_native_value
         for key in ("today_prices", "tomorrow_prices"):
-            for item in self.coordinator.data.get(key, []):
-                item["spot_price_vat_and_fee"] = item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value
+            for index, item in enumerate(self.coordinator.data.get(key, [])):
+                if index not in HIGH_FEE_SPOT_PRICE_INDEX:
+                    item["spot_price_vat_and_fee"] = item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value
 
         self.coordinator.async_set_updated_data(self.coordinator.data)
 
 class PriceHighFeePerKwhNumber(PriceFeePerKwhNumber):
     """User-configurable higher price fee per kWh with VAT."""
 
-    def __init__(self, coordinator, entry: ConfigEntry):
+    def __init__(self, coordinator: DataUpdateCoordinator, entry: ConfigEntry):
         super().__init__(coordinator, entry)
         self._attr_name = "price_high_fee_per_kwh"
         self._attr_unique_id = f"{entry.entry_id}_price_high_fee_per_kwh"
