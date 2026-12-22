@@ -17,18 +17,16 @@ async def async_setup_entry(
     ) -> None:
     """Set up spot price sensors."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([SpotPriceCurrentSensor(coordinator, entry)])
+    async_add_entities([
+        SpotPriceCurrentSensor(coordinator, entry),
+        SpotPriceCurrentVatFeeSensor(coordinator, entry)
+    ])
 
-class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
-    """Current spot price sensor."""
+class _SpotPriceCurrentBaseSensor(CoordinatorEntity, SensorEntity):
+    """Base class for sensors that change with the current price period."""
 
-    def __init__(self, coordinator, entry: ConfigEntry):
+    def __init__(self, coordinator):
         super().__init__(coordinator)
-        self._attr_name = "spot_price_current_czk"
-        self._attr_unique_id = f"{entry.entry_id}_current_price_czk"
-        self._attr_native_unit_of_measurement = "Kč/kWh"
-        self._attr_state_class = SensorStateClass.MEASUREMENT
-        self._attr_icon = "mdi:cash-clock"
         self._cancel_next_update = None
 
     async def async_added_to_hass(self) -> None:
@@ -37,7 +35,7 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         if self._cancel_next_update:
-            self._cancel_next_update()  # Cancel routine when out of scheduled time
+            self._cancel_next_update()
             self._cancel_next_update = None
         await super().async_will_remove_from_hass()
 
@@ -47,7 +45,7 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
 
     def _schedule_next_update(self) -> None:
         if self._cancel_next_update:
-            self._cancel_next_update()  # Cancel routine when out of scheduled time
+            self._cancel_next_update()
             self._cancel_next_update = None
 
         prices = self.coordinator.data.get("today_prices", [])
@@ -56,21 +54,32 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
             return
 
         now = dt_util.now()
-        next_price_minutes = ((now.hour * 60 + now.minute) // spot_interval + 1) * spot_interval
-        next_update = now.replace(
+        next_price_update_time = now.replace(
             hour=0, minute=0, second=0, microsecond=0
-        ) + timedelta(minutes=next_price_minutes)
-        
+        ) + timedelta(minutes=((now.hour * 60 + now.minute) // spot_interval + 1) * spot_interval)
+
         self._cancel_next_update = async_track_point_in_time(
             self.hass,
             self._handle_price_period_change,
-            next_update,
+            next_price_update_time,
         )
 
     @callback
-    def _handle_price_period_change(self, now) -> None:
+    def _handle_price_period_change(self, _now) -> None:
         self.async_write_ha_state()
         self._schedule_next_update()
+
+
+class SpotPriceCurrentSensor(_SpotPriceCurrentBaseSensor):
+    """Current spot price sensor."""
+
+    def __init__(self, coordinator, entry: ConfigEntry):
+        super().__init__(coordinator)
+        self._attr_name = "spot_price_current_czk"
+        self._attr_unique_id = f"{entry.entry_id}_current_price_czk"
+        self._attr_native_unit_of_measurement = "Kč/kWh"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_icon = "mdi:cash-clock"
 
     @property
     def native_value(self):
@@ -80,7 +89,6 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
             price_index = int((now.hour * 60 + now.minute) // spot_interval)
             price_index = min(price_index, len(today_prices) - 1)
             return today_prices[price_index].get("spot_price")
-        
         return None
 
     @property
@@ -94,6 +102,45 @@ class SpotPriceCurrentSensor(CoordinatorEntity, SensorEntity):
             current_price_info = today_prices[price_index]
             return {
                 "spot_price_vat_and_fee": current_price_info.get("spot_price_vat_and_fee"),
+                "rank": current_price_info.get("rank"),
+                "time_start": current_price_info.get("time_start"),
+                "time_end": current_price_info.get("time_end"),
+                "spot_interval": spot_interval
+            }
+        return None
+
+class SpotPriceCurrentVatFeeSensor(_SpotPriceCurrentBaseSensor):
+    """Current spot price sensor with VAT and fee."""
+
+    def __init__(self, coordinator, entry: ConfigEntry):
+        super().__init__(coordinator)
+        self._attr_name = "spot_price_current_vat_fee_czk"
+        self._attr_unique_id = f"{entry.entry_id}_current_price_vat_fee_czk"
+        self._attr_native_unit_of_measurement = "Kč/kWh"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_icon = "mdi:cash-clock"
+
+    @property
+    def native_value(self):
+        if today_prices := self.coordinator.data.get("today_prices", []):
+            spot_interval = self.coordinator.data.get("spot_interval", 60)
+            now = dt_util.now()
+            price_index = int((now.hour * 60 + now.minute) // spot_interval)
+            price_index = min(price_index, len(today_prices) - 1)
+            return today_prices[price_index].get("spot_price_vat_and_fee")
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        """Return additional attributes."""
+        now = dt_util.now()
+        if today_prices := self.coordinator.data.get("today_prices", []):
+            spot_interval = self.coordinator.data.get("spot_interval", 60)
+            price_index = int((now.hour * 60 + now.minute) // spot_interval)
+            price_index = min(price_index, len(today_prices) - 1)
+            current_price_info = today_prices[price_index]
+            return {
+                "spot_price": current_price_info.get("spot_price"),
                 "rank": current_price_info.get("rank"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
