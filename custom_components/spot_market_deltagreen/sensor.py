@@ -3,6 +3,7 @@ from datetime import timedelta
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -25,8 +26,14 @@ async def async_setup_entry(
 class _SpotPriceBaseSensor(CoordinatorEntity, SensorEntity):
     """Base class for sensors that change with the current price period."""
 
-    def __init__(self, coordinator):
+    def __init__(self, coordinator, entry: ConfigEntry):
         super().__init__(coordinator)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="DeltaGreen",
+            model="Spot market prices",
+        )
         self._cancel_next_update = None
 
     async def async_added_to_hass(self) -> None:
@@ -74,7 +81,7 @@ class SpotPriceCurrentSensor(_SpotPriceBaseSensor):
     """Current spot price sensor."""
 
     def __init__(self, coordinator, entry: ConfigEntry):
-        super().__init__(coordinator)
+        super().__init__(coordinator, entry)
         self._attr_name = "spot_price_current_czk"
         self._attr_unique_id = f"{entry.entry_id}_current_price_czk"
         self._attr_native_unit_of_measurement = "Kč/kWh"
@@ -115,7 +122,7 @@ class SpotPriceCurrentVatFeeSensor(_SpotPriceBaseSensor):
     """Current spot price sensor with VAT and fee."""
 
     def __init__(self, coordinator, entry: ConfigEntry):
-        super().__init__(coordinator)
+        super().__init__(coordinator, entry)
         self._attr_name = "spot_price_current_vat_fee_czk"
         self._attr_unique_id = f"{entry.entry_id}_current_price_vat_fee_czk"
         self._attr_native_unit_of_measurement = "Kč/kWh"

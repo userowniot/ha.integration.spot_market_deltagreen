@@ -5,6 +5,7 @@ import math
 from homeassistant.components.number import NumberEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -33,6 +34,12 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
     def __init__(self, coordinator:DataUpdateCoordinator, entry: ConfigEntry):
         super().__init__()
         self.coordinator = coordinator
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="DeltaGreen",
+            model="Spot market prices",
+        )
         self._attr_name = "price_fee_per_kwh"
         self._attr_unique_id = f"{entry.entry_id}_price_fee_per_kwh"
         self._attr_native_unit_of_measurement = "Kč/kWh"
