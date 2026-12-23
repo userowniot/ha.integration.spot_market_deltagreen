@@ -40,7 +40,7 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
             manufacturer="DeltaGreen",
             model="Spot market prices",
         )
-        self._attr_name = "price_fee_per_kwh"
+        self._attr_name = "Poplatky za nižší tarif (s DPH)"
         self._attr_unique_id = f"{entry.entry_id}_price_fee_per_kwh"
         self._attr_native_unit_of_measurement = "Kč/kWh"
         self._attr_icon = "mdi:cash-clock"
@@ -91,7 +91,7 @@ class PriceHighFeePerKwhNumber(PriceFeePerKwhNumber):
 
     def __init__(self, coordinator: DataUpdateCoordinator, entry: ConfigEntry):
         super().__init__(coordinator, entry)
-        self._attr_name = "price_high_fee_per_kwh"
+        self._attr_name = "Poplatky za vyšší tarif (s DPH)"
         self._attr_unique_id = f"{entry.entry_id}_price_high_fee_per_kwh"
 
 
