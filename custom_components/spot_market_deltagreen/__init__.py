@@ -29,16 +29,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         "time_start": current_time,
                         "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)),
                         "spot_price": spot_price,
-                        "spot_price_vat_and_fee": spot_price * (100 + CZ_VAT_RATE)/100,
-                        "rank": None  # Placeholder for rank, will be set later
+                        "spot_price_vat_and_fee": spot_price * (100 + CZ_VAT_RATE)/100
                     })
                     current_time += timedelta(minutes=spot_interval)
-
-                # Rank by prices
-                today_prices.sort(key=lambda x: x["spot_price"])
-                for rank, spot_price in enumerate(today_prices):
-                    spot_price["rank"] = rank
-                today_prices.sort(key=lambda x: x["time_start"])  # Sort by time again after ranking
 
             tomorrow_prices = []
             if raw_tomorrow_prices := response_data.get("tomorrowHourlyPrices", []):
@@ -49,16 +42,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         "time_start": current_time,
                         "time_end": (current_time + timedelta(minutes=spot_interval-1, seconds=59)),
                         "spot_price": spot_price,
-                        "spot_price_vat_and_fee": spot_price * (100 + CZ_VAT_RATE)/100,
-                        "rank": None  # Placeholder for rank, will be set later
+                        "spot_price_vat_and_fee": spot_price * (100 + CZ_VAT_RATE)/100
                     })
                     current_time += timedelta(minutes=spot_interval)
-
-                # Rank by prices
-                tomorrow_prices.sort(key=lambda x: x["spot_price"])
-                for rank, spot_price in enumerate(tomorrow_prices):
-                    spot_price["rank"] = rank
-                tomorrow_prices.sort(key=lambda x: x["time_start"])  # Sort by time again after ranking
 
             return {
                 "today_prices": today_prices,

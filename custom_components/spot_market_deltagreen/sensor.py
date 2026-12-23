@@ -109,7 +109,6 @@ class SpotPriceCurrentSensor(_SpotPriceBaseSensor):
             current_price_info = today_prices[price_index]
             return {
                 "spot_price_vat_and_fee": current_price_info.get("spot_price_vat_and_fee"),
-                "rank": current_price_info.get("rank"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
                 "spot_interval": spot_interval,
@@ -150,7 +149,6 @@ class SpotPriceCurrentVatFeeSensor(_SpotPriceBaseSensor):
             current_price_info = today_prices[price_index]
             return {
                 "spot_price": current_price_info.get("spot_price"),
-                "rank": current_price_info.get("rank"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
                 "spot_interval": spot_interval,
