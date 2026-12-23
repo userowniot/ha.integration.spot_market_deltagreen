@@ -147,12 +147,43 @@ class SpotPriceCurrentVatFeeSensor(_SpotPriceBaseSensor):
             price_index = int((now.hour * 60 + now.minute) // spot_interval)
             price_index = min(price_index, len(today_prices) - 1)
             current_price_info = today_prices[price_index]
+            today_min_price = min((p["spot_price_vat_and_fee"] for p in today_prices), default=None)
+            today_max_price = max((p["spot_price_vat_and_fee"] for p in today_prices), default=None)
+
+            first_quantile_treshold = (today_max_price - today_min_price)/3 + today_min_price
+            second_quantile_treshold = 2*(today_max_price - today_min_price)/3 + today_min_price
+
+            today_cheap_price_indexes = [i for i, p in enumerate(today_prices) if p["spot_price_vat_and_fee"] <= first_quantile_treshold]
+            today_middle_price_indexes = [i for i, p in enumerate(today_prices) if first_quantile_treshold < p["spot_price_vat_and_fee"] <= second_quantile_treshold]
+            today_expensive_price_indexes = [i for i, p in enumerate(today_prices) if p["spot_price_vat_and_fee"] > second_quantile_treshold]
+
+            if tomorrow_prices := self.coordinator.data.get("tomorrow_prices", []):
+                tomorrow_min_price = min((p["spot_price_vat_and_fee"] for p in tomorrow_prices), default=None)
+                tomorrow_max_price = max((p["spot_price_vat_and_fee"] for p in tomorrow_prices), default=None)
+
+                first_quantile_treshold = (tomorrow_max_price - tomorrow_min_price)/3 + tomorrow_min_price
+                second_quantile_treshold = 2*(tomorrow_max_price - tomorrow_min_price)/3 + tomorrow_min_price
+
+                tomorrow_cheap_price_indexes = [i for i, p in enumerate(tomorrow_prices) if p["spot_price_vat_and_fee"] <= first_quantile_treshold]
+                tomorrow_middle_price_indexes = [i for i, p in enumerate(tomorrow_prices) if first_quantile_treshold < p["spot_price_vat_and_fee"] <= second_quantile_treshold]
+                tomorrow_expensive_price_indexes = [i for i, p in enumerate(tomorrow_prices) if p["spot_price_vat_and_fee"] > second_quantile_treshold]
+
             return {
                 "spot_price": current_price_info.get("spot_price"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
                 "spot_interval": spot_interval,
+                "today_min_price": today_min_price,
+                "today_max_price": today_max_price,
+                "today_cheap_price_indexes": today_cheap_price_indexes,
+                "today_middle_price_indexes": today_middle_price_indexes,
+                "today_expensive_price_indexes": today_expensive_price_indexes,
+                "tomorrow_min_price": tomorrow_min_price if tomorrow_prices else None,
+                "tomorrow_max_price": tomorrow_max_price if tomorrow_prices else None,
+                "tomorrow_cheap_price_indexes": tomorrow_cheap_price_indexes if tomorrow_prices else None,
+                "tomorrow_middle_price_indexes": tomorrow_middle_price_indexes if tomorrow_prices else None,
+                "tomorrow_expensive_price_indexes": tomorrow_expensive_price_indexes if tomorrow_prices else None,
                 "today_prices": today_prices,
-                "tomorrow_prices": self.coordinator.data.get("tomorrow_prices", [])
+                "tomorrow_prices": tomorrow_prices
             }
         return None
