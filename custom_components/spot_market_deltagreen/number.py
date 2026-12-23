@@ -65,7 +65,7 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
 
         self._apply_fee()
 
-    def set_native_value(self, value: float) -> None:
+    async def async_set_native_value(self, value: float) -> None:
         """Set a new value for the number entity."""
         if (
             not math.isfinite(value)
