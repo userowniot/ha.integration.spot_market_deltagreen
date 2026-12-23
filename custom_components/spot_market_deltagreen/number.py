@@ -75,7 +75,7 @@ class PriceFeePerKwhNumber(RestoreEntity, NumberEntity):
         for key in ("today_prices", "tomorrow_prices"):
             for index, item in enumerate(self.coordinator.data.get(key, [])):
                 if index not in HIGH_FEE_SPOT_PRICE_INDEX:
-                    item["spot_price_vat_and_fee"] = item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value
+                    item["spot_price_vat_and_fee"] = round(item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value, 2)
 
         self.coordinator.async_set_updated_data(self.coordinator.data)
 
@@ -93,6 +93,6 @@ class PriceHighFeePerKwhNumber(PriceFeePerKwhNumber):
         for key in ("today_prices", "tomorrow_prices"):
             for index, item in enumerate(self.coordinator.data.get(key, [])):
                 if index in HIGH_FEE_SPOT_PRICE_INDEX:
-                    item["spot_price_vat_and_fee"] = item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value
+                    item["spot_price_vat_and_fee"] = round(item["spot_price"] * (100 + CZ_VAT_RATE)/100 + self._attr_native_value, 2)
 
         self.coordinator.async_set_updated_data(self.coordinator.data)
