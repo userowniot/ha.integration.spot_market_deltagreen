@@ -22,7 +22,7 @@ async def async_setup_entry(
         SpotPriceCurrentVatFeeSensor(coordinator, entry)
     ])
 
-class _SpotPriceCurrentBaseSensor(CoordinatorEntity, SensorEntity):
+class _SpotPriceBaseSensor(CoordinatorEntity, SensorEntity):
     """Base class for sensors that change with the current price period."""
 
     def __init__(self, coordinator):
@@ -70,7 +70,7 @@ class _SpotPriceCurrentBaseSensor(CoordinatorEntity, SensorEntity):
         self._schedule_next_update()
 
 
-class SpotPriceCurrentSensor(_SpotPriceCurrentBaseSensor):
+class SpotPriceCurrentSensor(_SpotPriceBaseSensor):
     """Current spot price sensor."""
 
     def __init__(self, coordinator, entry: ConfigEntry):
@@ -105,11 +105,13 @@ class SpotPriceCurrentSensor(_SpotPriceCurrentBaseSensor):
                 "rank": current_price_info.get("rank"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
-                "spot_interval": spot_interval
+                "spot_interval": spot_interval,
+                "today_prices": today_prices,
+                "tomorrow_prices": self.coordinator.data.get("tomorrow_prices", [])
             }
         return None
 
-class SpotPriceCurrentVatFeeSensor(_SpotPriceCurrentBaseSensor):
+class SpotPriceCurrentVatFeeSensor(_SpotPriceBaseSensor):
     """Current spot price sensor with VAT and fee."""
 
     def __init__(self, coordinator, entry: ConfigEntry):
@@ -144,6 +146,8 @@ class SpotPriceCurrentVatFeeSensor(_SpotPriceCurrentBaseSensor):
                 "rank": current_price_info.get("rank"),
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
-                "spot_interval": spot_interval
+                "spot_interval": spot_interval,
+                "today_prices": today_prices,
+                "tomorrow_prices": self.coordinator.data.get("tomorrow_prices", [])
             }
         return None
