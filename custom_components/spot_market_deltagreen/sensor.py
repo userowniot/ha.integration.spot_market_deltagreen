@@ -76,7 +76,6 @@ class _SpotPriceBaseSensor(CoordinatorEntity, SensorEntity):
         self.async_write_ha_state()
         self._schedule_next_update()
 
-
 class SpotPriceCurrentSensor(_SpotPriceBaseSensor):
     """Current spot price sensor."""
 
@@ -104,11 +103,12 @@ class SpotPriceCurrentSensor(_SpotPriceBaseSensor):
         now = dt_util.now()
         if today_prices := self.coordinator.data.get("today_prices", []):
             spot_interval = self.coordinator.data.get("spot_interval", 60)
-            price_index = int((now.hour * 60 + now.minute) // spot_interval)
-            price_index = min(price_index, len(today_prices) - 1)
-            current_price_info = today_prices[price_index]
+            current_price_index = int((now.hour * 60 + now.minute) // spot_interval)
+            current_price_index = min(current_price_index, len(today_prices) - 1)
+            current_price_info = today_prices[current_price_index]
             return {
                 "spot_price_vat_and_fee": current_price_info.get("spot_price_vat_and_fee"),
+                "current_price_index": current_price_index,
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
                 "spot_interval": spot_interval,
@@ -144,9 +144,9 @@ class SpotPriceCurrentVatFeeSensor(_SpotPriceBaseSensor):
         now = dt_util.now()
         if today_prices := self.coordinator.data.get("today_prices", []):
             spot_interval = self.coordinator.data.get("spot_interval", 60)
-            price_index = int((now.hour * 60 + now.minute) // spot_interval)
-            price_index = min(price_index, len(today_prices) - 1)
-            current_price_info = today_prices[price_index]
+            current_price_index = int((now.hour * 60 + now.minute) // spot_interval)
+            current_price_index = min(current_price_index, len(today_prices) - 1)
+            current_price_info = today_prices[current_price_index]
             today_min_price = min((p["spot_price_vat_and_fee"] for p in today_prices), default=None)
             today_max_price = max((p["spot_price_vat_and_fee"] for p in today_prices), default=None)
 
@@ -170,6 +170,7 @@ class SpotPriceCurrentVatFeeSensor(_SpotPriceBaseSensor):
 
             return {
                 "spot_price": current_price_info.get("spot_price"),
+                "current_price_index": current_price_index,
                 "time_start": current_price_info.get("time_start"),
                 "time_end": current_price_info.get("time_end"),
                 "spot_interval": spot_interval,
